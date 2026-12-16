@@ -1,3 +1,6 @@
+// Cách đọc: bắt đầu từ start() ở cuối tệp → refresh() chọn màn hình → hàm của màn hình đó.
+// Ví dụ khi mượn sách: detail() hiện nút → action() xử lý nút → mine() hiện yêu cầu đã gửi.
+// Các hàm nhập từ ui.js giúp tìm phần tử HTML, gọi máy chủ và tạo giao diện.
 import {
   $,
   esc,
@@ -25,17 +28,21 @@ import {
   today,
 } from "./ui.js";
 import { staffView, staffAction } from "./staff.js";
+// Đây là vùng nội dung được thay khi chuyển trang. $ tìm phần tử có id là main.
 const main = $("#main");
 let catalogPage = 1;
 let featureIndex = 0;
 let version = 0,
   afterLogin = "",
   catalogFilters = { q: "", category: "", availability: "" };
+// Ví dụ URL có #book/12 thì bỏ dấu # để lấy "book/12". Không có hash thì mở danh mục.
 const route = () => location.hash.slice(1) || "catalog";
+// Nếu đổi hash, trình duyệt sẽ báo sự kiện hashchange ở cuối tệp. Nếu hash vẫn như cũ thì tự gọi refresh().
 const navigate = (r) => {
   if (route() === r) refresh();
   else location.hash = r;
 };
+// Dựng thanh menu và khu vực tài khoản. u là người dùng hiện tại; khi chưa đăng nhập thì u là null.
 function header() {
   const u = state.user,
     r = route().split("/")[0];
@@ -73,6 +80,7 @@ function header() {
       icon("user") +
       " Đăng nhập</button>";
 }
+// Dùng chung một hộp thoại: register là true thì tạo tài khoản, false thì đăng nhập.
 function login(register = false) {
   const fields = register
     ? field(
@@ -131,6 +139,8 @@ function login(register = false) {
           btn("Đăng ký bạn đọc", "register", "", "link")) +
       "</p>",
   );
+  // Đoạn này chỉ chạy khi gửi form. b chứa các giá trị vừa nhập; await đợi máy chủ trả lời trước khi làm tiếp.
+  // Nếu đang đăng ký, tạo tài khoản trước rồi dùng chính mã và mật khẩu đó để đăng nhập.
   bindForm($("#modal form"), async (b) => {
     if (register) await api("/auth/register", { method: "POST", body: b });
     state.user = await api("/auth/login", {
@@ -145,6 +155,7 @@ function login(register = false) {
     navigate(dest);
   });
 }
+// Khách vẫn mở được đường dẫn trang cá nhân, nhưng chỉ thấy lời mời đăng nhập thay cho dữ liệu.
 function gated(profilePage = false) {
   main.innerHTML =
     '<section class="panel short"><h1 class="page-title">' +
@@ -153,6 +164,7 @@ function gated(profilePage = false) {
     btn("Đăng nhập", "login", "", "primary") +
     "</section>";
 }
+// b là dữ liệu của một cuốn sách. Hàm trả về HTML của một thẻ; bấm thẻ sẽ mở #book/<id>.
 const card = (b, index) => `
   <a class="book-card" href="#book/${b.id}">
     <div class="cover-stage shade${b.id % 8}">${bookCover(b, index < 4)}</div>
@@ -160,6 +172,7 @@ const card = (b, index) => `
       <h3>${esc(b.title)}</h3><p class="author">${esc(b.author)}</p>${available(b)}</div>
   </a>`;
 
+// Banner chỉ hiển thị một cuốn trong danh sách đã tải. Bấm mũi tên đổi vị trí rồi vẽ lại, không gọi API.
 function drawFeature(books) {
   const host = $("#featured");
   if (!books.length) return;
@@ -186,6 +199,7 @@ function drawFeature(books) {
     host.querySelector('[data-step="' + button.dataset.step + '"]').focus({ preventScroll: true });
   };
 }
+// Trang tra cứu: tải cùng lúc sách cho banner, danh sách thể loại và tối đa 12 sách cho kệ hiện tại.
 async function catalog(v) {
   const [featured, cats, initial] = await Promise.all([
     api("/books", { query: { page: 1, limit: 5 } }),
@@ -197,18 +211,34 @@ async function catalog(v) {
   main.innerHTML = `${featured.items.length ? '<section id="featured" class="hero" aria-label="Sách giới thiệu"></section>' : ''}
     <section aria-labelledby="catalog-heading"><div class="section-head">
       <h2 id="catalog-heading">Tra cứu sách</h2><span class="count" id="count" role="status"></span></div>
-    <form id="search" class="filters catalog-filters"><label class="searchbox">
-      <span class="sr">Tên sách, mã sách hoặc tác giả</span>${icon("search")}
-      <input type="search" name="q" maxlength="200" placeholder="Tìm tên sách, mã sách hoặc tác giả…" value="${esc(catalogFilters.q)}"></label>
-      <label><span class="sr">Thể loại</span><select name="category"><option value="">Tất cả thể loại</option>
-      ${categoryOptions(catalogFilters.category)}</select></label>
-      <label><span class="sr">Tình trạng</span><select name="availability">${options([
+    <form id="search" class="filters catalog-filters">
+    
+      <label class="searchbox">
+        <span class="sr">Tên sách, mã sách hoặc tác giả</span>${icon("search")}
+        <input type="search" name="q" maxlength="200" placeholder="Tìm tên sách, mã sách hoặc tác giả…" value="${esc(catalogFilters.q)}">
+      </label>
+        
+      <label>
+        <span class="sr">Thể loại</span>
+        <select name="category"><option value="">Tất cả thể loại</option>
+          ${categoryOptions(catalogFilters.category)}
+        </select>
+      </label>
+
+      <label>
+        <span class="sr">Tình trạng</span>
+        <select name="availability">${options([
         ["", "Mọi tình trạng"], ["available", "Còn sách"], ["out", "Hết sách"],
-      ], catalogFilters.availability)}</select></label></form>
+      ], catalogFilters.availability)}
+        </select>
+      </label>
+    </form>
+
     <div id="shelf" class="shelf"></div><div id="catalog-pages"></div></section>`;
   drawFeature(featured.items);
   const form = $("#search");
   let serial = 0, timer;
+  // Chỉ cập nhật kệ sách, số kết quả và nút chuyển trang; không tạo lại ô tìm kiếm đang gõ.
   function show(data) {
     catalogPage = data.page;
     $("#shelf").innerHTML = data.items.length ? data.items.map(card).join("") :
@@ -218,7 +248,9 @@ async function catalog(v) {
   }
   async function filter(page = 1, scroll = false) {
     if (v !== version) return;
+    // Đánh số lần lọc: nếu kết quả cũ về sau kết quả mới, so sánh n với serial để bỏ qua nó.
     const n = ++serial;
+    // Đọc form thành đối tượng, ví dụ { q: "Java", category: "", availability: "" }, để gửi lên máy chủ.
     catalogFilters = Object.fromEntries(new FormData(form));
     try {
       const data = await api("/books", { query: { ...catalogFilters, page, limit: 12 } });
@@ -229,6 +261,7 @@ async function catalog(v) {
       if (v === version && n === serial) notify(e.message);
     }
   }
+  // Gõ chữ thì chờ ngừng gõ 180 ms mới tìm, tránh gửi một yêu cầu cho từng phím. Chọn bộ lọc thì tìm ngay.
   form.oninput = (e) => {
     clearTimeout(timer);
     serial++;
@@ -242,6 +275,7 @@ async function catalog(v) {
   };
   show(initial);
 }
+// Ví dụ #book/12: lấy sách có id 12. Bạn đọc thấy nút mượn; thủ thư thấy nút sửa và nhập thêm bản.
 async function detail(v, id) {
   const b = await api("/books/" + id);
   if (v !== version) return;
@@ -297,6 +331,7 @@ async function detail(v, id) {
         "</section>"
       : "");
 }
+// “Sách của tôi” có hai bảng khác nhau: yêu cầu đã gửi để xét duyệt và phiếu ghi nhận việc mượn.
 async function mine(v) {
   if (!state.user) return gated();
   if (state.user.role === "librarian") {
@@ -335,6 +370,7 @@ async function mine(v) {
     ) +
     "</section>";
 }
+// Điền hồ sơ bằng dữ liệu người dùng đang có. Khi bấm Lưu mới gửi thay đổi rồi cập nhật tên trên menu.
 function profile() {
   const u = state.user;
   if (!u) return gated(true);
@@ -359,6 +395,8 @@ function profile() {
     notify("Đã cập nhật hồ sơ.");
   });
 }
+// Chọn màn hình cần vẽ. Ví dụ "book/12" được tách thành page = "book" và id = "12".
+// Mỗi lần vẽ có một số version mới. Nếu đã chuyển trang trong lúc chờ API, v !== version và dữ liệu cũ bị bỏ qua.
 export async function refresh() {
   const v = ++version;
   const [page, id] = route().split("/");
@@ -378,7 +416,7 @@ export async function refresh() {
         '<section class="panel"><h1 class="page-title">Trang không khả dụng</h1><p>Kiểm tra đường dẫn hoặc quyền tài khoản.</p><a href="#catalog" class="btn">Về danh mục sách</a></section>';
   } catch (e) {
     if (v === version) {
-      main.innerHTML =
+      main.innerHTML =  
         '<section class="panel"><h2>Chưa tải được dữ liệu</h2><p class="error">' +
         esc(e.message) +
         "</p>" +
@@ -391,6 +429,7 @@ export async function refresh() {
     }
   }
 }
+// act cho biết cần làm gì; id cho biết làm với mục nào. Ví dụ: "borrow", "12" là đăng ký mượn sách số 12.
 async function action(act, id) {
   if (act === "close") return close();
   if (act === "refresh") return refresh();
@@ -410,6 +449,7 @@ async function action(act, id) {
   }
   if (act === "borrow") {
     if (!state.user) {
+      // Nhớ trang sách để quay lại sau đăng nhập. Chưa gửi yêu cầu mượn ở bước này.
       afterLogin = route();
       return login();
     }
@@ -420,6 +460,7 @@ async function action(act, id) {
         "</strong> cho thủ thư xét duyệt?</p>",
       "Gửi yêu cầu",
       async () => {
+        // Chỉ gửi khi người dùng xác nhận. Đây là yêu cầu chờ thủ thư duyệt, chưa phải phiếu mượn.
         await api("/requests", { method: "POST", body: { bookId: id } });
         close();
         notify("Đã gửi yêu cầu mượn sách.");
@@ -441,6 +482,7 @@ async function action(act, id) {
     );
   await staffAction(act, id, refresh);
 }
+// Nghe click ở một chỗ, kể cả với nút vừa được tạo. closest tìm nút có data-act dù người dùng bấm vào icon bên trong.
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-act]");
   if (!b) return;
@@ -450,6 +492,7 @@ document.addEventListener("click", async (e) => {
     notify(err.message);
   }
 });
+// Khi phần sau dấu # đổi, đóng hộp thoại cũ rồi vẽ màn hình mới mà không tải lại toàn bộ trang web.
 window.addEventListener("hashchange", () => {
   afterLogin = "";
   if ($("#modal").open) close();
@@ -464,6 +507,7 @@ document.addEventListener(
   },
   true,
 );
+// Điểm bắt đầu: hỏi máy chủ ai đang đăng nhập, sau đó hiển thị trang ứng với URL hiện tại.
 async function start() {
   try {
     state.user = await api("/me");

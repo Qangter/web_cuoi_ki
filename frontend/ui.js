@@ -29,9 +29,15 @@ export const icon = (k) =>
   '"/></svg>';
 export const today = (offset = 0) =>
   new Date(Date.now() + (offset * 24 + 7) * 3600000).toISOString().slice(0, 10);
+
+
 export const formatDate = (s) =>
   s ? String(s).slice(0, 10).split("-").reverse().join("/") : "—";
+
+
 export const state = { user: null, cats: [] };
+
+
 export async function api(path, { method = "GET", body, query } = {}) {
   const params = new URLSearchParams();
   for (const [key, val] of Object.entries(query || {}))
@@ -55,6 +61,8 @@ export async function api(path, { method = "GET", body, query } = {}) {
   }
   return data;
 }
+
+
 export function field(
   name,
   label,
@@ -79,6 +87,8 @@ export function field(
     "></label>"
   );
 }
+
+
 export const options = (items, chosen) =>
   items
     .map(
@@ -92,11 +102,13 @@ export const options = (items, chosen) =>
         "</option>",
     )
     .join("");
+
 export const categoryOptions = (chosen) =>
   options(
     state.cats.map((c) => [c.id, c.name]),
     chosen,
   );
+
 export const table = (heads, rows, empty = "Chưa có dữ liệu.") =>
   rows.length
     ? '<div class="table-wrap"><table><thead><tr>' +
@@ -109,6 +121,7 @@ export const table = (heads, rows, empty = "Chưa có dữ liệu.") =>
         .join("") +
       "</tbody></table></div>"
     : '<p class="empty">' + esc(empty) + "</p>";
+
 export const btn = (label, act, id = "", style = "") =>
   '<button class="btn ' +
   style +
@@ -119,6 +132,7 @@ export const btn = (label, act, id = "", style = "") =>
   '">' +
   esc(label) +
   "</button>";
+
 export function modal(title, body) {
   $("#dialog-content").innerHTML =
     '<div class="modal-head"><h2 id="modal-title">' +
@@ -131,14 +145,20 @@ export function modal(title, body) {
   d.setAttribute("aria-labelledby", "modal-title");
   if (!d.open) d.showModal();
 }
+
 export const close = () => $("#modal").close();
+
 let timer;
 export function notify(s) {
   $("#notice").textContent = s;
   clearTimeout(timer);
   timer = setTimeout(() => ($("#notice").textContent = ""), 4000);
 }
+
+
 export const errorBox = '<div class="error wide" role="alert"></div>';
+
+
 export function formHtml(fields, action) {
   return (
     '<form class="form-grid">' +
@@ -149,6 +169,8 @@ export function formHtml(fields, action) {
     "</button></div></form>"
   );
 }
+
+
 export function bindForm(form, fn) {
   form.onsubmit = async (ev) => {
     ev.preventDefault();
@@ -167,12 +189,18 @@ export function bindForm(form, fn) {
     }
   };
 }
+
+
 export function dialogForm(title, fields, action, fn) {
   modal(title, formHtml(fields, action));
   bindForm($("#modal form"), fn);
 }
+
+
 export const pill = (s, cl = "") =>
   '<span class="status ' + cl + '">' + esc(s) + "</span>";
+
+
 export const available = (b) =>
   b.available
     ? '<span class="status">' +
@@ -181,6 +209,8 @@ export const available = (b) =>
       b.available +
       " bản</span>"
     : pill("Hết sách", "off");
+
+
 export const requestBadge = (s) =>
   ({
     pending: pill("Chờ duyệt", "warn"),
@@ -188,6 +218,8 @@ export const requestBadge = (s) =>
     rejected: pill("Từ chối", "off"),
     cancelled: pill("Đã hủy", "neutral"),
   })[s];
+
+
 export function loanBadge(l) {
   return l.returned
     ? pill("Đã trả", "neutral")
@@ -195,12 +227,16 @@ export function loanBadge(l) {
       ? pill("Quá hạn", "off")
       : pill("Đang mượn");
 }
+
+
 export function bookCover(book, eager = false) {
   const img = '<img alt="" loading="' + (eager ? "eager" : "lazy") + '" src="' + esc(book.cover) + '">';
   if (!book.cover.startsWith("/covers/series/")) return img;
   return '<span class="series-cover">' + img + '<span class="cover-type"><strong>' +
     esc(book.title) + '</strong><small>' + esc(book.author) + '</small></span></span>';
 }
+
+
 export function pager(data) {
   if (data.pages < 2) return "";
   const buttons = (label, target, disabled, glyph) => '<button class="btn" type="button" data-page="' + target +
