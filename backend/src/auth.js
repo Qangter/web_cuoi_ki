@@ -1,3 +1,4 @@
+// Xử lý mật khẩu, session, cookie, người dùng hiện tại và các API xác thực.
 const {
   randomBytes,
   scrypt,
@@ -8,6 +9,7 @@ const derive = require("node:util").promisify(scrypt);
 const { rows, listRows } = require("./db");
 const { fail, str, code, email } = require("./validate");
 const publicFields = "id, code, name, email, className, phone, address, role";
+// Băm mật khẩu khi đăng ký; mật khẩu gốc không được lưu vào database.
 async function hash(password) {
   if (
     typeof password !== "string" ||
@@ -19,18 +21,24 @@ async function hash(password) {
   const key = await derive(password, salt, 64);
   return salt + "." + key.toString("hex");
 }
+// Băm token session trước khi lưu hoặc tìm trong database.
 const digest = (v) => createHash("sha256").update(v).digest("hex");
+// Đọc token session từ cookie moc_session của request.
 function cookieToken(req) {
   return (req.headers.cookie || "").match(
     /(?:^|;\s*)moc_session=([a-f0-9]{64})(?:;|$)/,
   )?.[1];
 }
+
 const opts = {
   httpOnly: true,
   sameSite: "lax",
   secure: process.env.NODE_ENV === "production",
   path: "/",
 };
+
+
+// Middleware xác định user từ cookie và gắn user vào req.user nếu session hợp lệ.
 async function identify(req, res, next) {
   const token = cookieToken(req);
   if (token)
@@ -45,10 +53,16 @@ async function identify(req, res, next) {
     );
   next();
 }
+
+
+// Chặn request nếu người dùng chưa đăng nhập.
 function requireUser(req, res, next) {
   if (!req.user) fail(401, "Vui lòng đăng nhập để tiếp tục.");
   next();
 }
+
+
+// Middleware kiểm tra người dùng có đúng vai trò reader/librarian hay không.
 function role(r) {
   return (req, res, next) => {
     requireUser(req, res, () => {
@@ -58,6 +72,9 @@ function role(r) {
     });
   };
 }
+
+
+// Lấy và kiểm tra các trường thông tin hồ sơ người dùng.
 function profile(b) {
   const phone = str(b.phone, "số điện thoại", 25, false);
   if (phone && !/^\+?[0-9][0-9 ().-]{6,23}$/.test(phone))
@@ -70,7 +87,9 @@ function profile(b) {
     str(b.address, "địa chỉ", 220, false),
   ];
 }
+// Đăng ký toàn bộ route liên quan đến tài khoản và xác thực.
 function authRoutes(app) {
+  // Tạo tài khoản bạn đọc mới.
   app.post("/api/auth/register", async (req, res) => {
     const p = profile(req.body),
       id = code(req.body.code),
@@ -81,6 +100,7 @@ function authRoutes(app) {
     );
     res.status(201).json({ message: "Đã tạo tài khoản bạn đọc." });
   });
+  // Kiểm tra thông tin đăng nhập và tạo session mới.
   app.post("/api/auth/login", async (req, res) => {
     const key = str(req.body.login, "mã hoặc email", 190);
     const password = req.body.password;
@@ -115,12 +135,15 @@ function authRoutes(app) {
     delete user.passHash;
     res.json(user);
   });
+  // Xóa session hiện tại ở database và xóa cookie phía trình duyệt.
   app.post("/api/auth/logout", async (req, res) => {
     const t = cookieToken(req);
     if (t) await rows("DELETE FROM sessions WHERE tokenHash=?", [digest(t)]);
     res.clearCookie("moc_session", opts).json({ message: "Đã đăng xuất." });
   });
+  // Trả về user hiện tại nếu cookie session hợp lệ.
   app.get("/api/me", (req, res) => res.json(req.user || null));
+  // Cập nhật thông tin cá nhân của user đang đăng nhập.
   app.patch("/api/me", requireUser, async (req, res) => {
     await rows(
       "UPDATE users SET name=?,email=?,className=?,phone=?,address=? WHERE id=?",
@@ -134,6 +157,7 @@ function authRoutes(app) {
       )[0],
     );
   });
+  // Cho thủ thư tìm kiếm danh sách bạn đọc.
   app.get("/api/readers", role("librarian"), async (req, res) => {
     const q = "%" + str(req.query.q, "từ khóa", 190, false) + "%";
     res.json(

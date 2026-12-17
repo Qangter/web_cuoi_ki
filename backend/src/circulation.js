@@ -1,6 +1,8 @@
+// Các API và nghiệp vụ mượn sách, duyệt yêu cầu, trả sách và thống kê.
 const { rows, transaction, listRows } = require("./db");
 const { role } = require("./auth");
 const { fail, str, integer, date, today, allowed } = require("./validate");
+// Middleware phân quyền dùng chung cho bạn đọc và thủ thư.
 const reader = role("reader"),
   staff = role("librarian");
 const requestList =
@@ -10,7 +12,9 @@ const loanFrom =
 const loanList =
   "SELECT l.id,l.borrowed,l.due,l.returned,b.title,b.code bookCode,u.name readerName,u.code readerCode" +
   loanFrom;
+// Đăng ký các route thuộc quy trình lưu thông sách.
 function circulationRoutes(app) {
+  // Bạn đọc tạo yêu cầu mượn sách.
   app.post("/api/requests", reader, async (req, res) => {
     const id = integer(req.body.bookId, "Đầu sách");
     const entry = await transaction(async (con) => {
@@ -29,6 +33,7 @@ function circulationRoutes(app) {
     });
     res.status(201).json({ id: entry.insertId });
   });
+  // Bạn đọc xem các yêu cầu mượn của mình.
   app.get("/api/me/requests", reader, async (req, res) =>
     res.json(
       await rows(requestList + " WHERE r.readerId=? ORDER BY r.id DESC", [
@@ -36,6 +41,7 @@ function circulationRoutes(app) {
       ]),
     ),
   );
+  // Bạn đọc xem các sách đang hoặc đã mượn.
   app.get("/api/me/loans", reader, async (req, res) =>
     res.json(
       await rows(loanList + " WHERE r.readerId=? ORDER BY l.id DESC", [
@@ -43,6 +49,7 @@ function circulationRoutes(app) {
       ]),
     ),
   );
+  // Thủ thư xem và lọc toàn bộ yêu cầu mượn.
   app.get("/api/requests", staff, async (req, res) => {
     const state = req.query.status;
     if (state)
@@ -59,6 +66,7 @@ function circulationRoutes(app) {
       ),
     );
   });
+  // Bạn đọc hủy yêu cầu của chính mình.
   app.patch("/api/requests/:id/cancel", reader, async (req, res) => {
     const r = await rows(
       "UPDATE requests SET status='cancelled',decidedAt=DATE_ADD(UTC_TIMESTAMP(),INTERVAL 7 HOUR) WHERE id=? AND readerId=? AND status='pending'",
@@ -68,6 +76,7 @@ function circulationRoutes(app) {
       fail(409, "Chỉ có thể hủy yêu cầu của bạn khi đang chờ duyệt.");
     res.json({ ok: true });
   });
+  // Thủ thư duyệt hoặc từ chối yêu cầu mượn.
   app.patch("/api/requests/:id/decision", staff, async (req, res) => {
     const id = integer(req.params.id, "Mã yêu cầu");
     const outcome = allowed(
@@ -113,6 +122,7 @@ function circulationRoutes(app) {
     });
     res.json({ ok: true });
   });
+  // Thủ thư xem danh sách lượt mượn.
   app.get("/api/loans", staff, async (req, res) => {
     const conditions = [],
       args = [];
@@ -156,6 +166,7 @@ function circulationRoutes(app) {
       ),
     );
   });
+  // Thủ thư xác nhận sách được trả và cập nhật kho.
   app.patch("/api/loans/:id/return", staff, async (req, res) => {
     const id = integer(req.params.id, "Mã phiếu");
     await transaction(async (con) => {
@@ -179,6 +190,7 @@ function circulationRoutes(app) {
     });
     res.json({ ok: true });
   });
+  // Trả về các số liệu thống kê cho màn hình quản trị.
   app.get("/api/stats", staff, async (req, res) => {
     const month = req.query.month;
     if (typeof month !== "string" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month))

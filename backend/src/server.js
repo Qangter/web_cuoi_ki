@@ -1,3 +1,4 @@
+// Điểm khởi tạo backend: cấu hình Express, middleware, route và xử lý lỗi.
 const express = require("express");
 const { pool } = require("./db");
 const { identify, authRoutes } = require("./auth");
@@ -5,7 +6,9 @@ const { catalogRoutes } = require("./catalog");
 const { circulationRoutes } = require("./circulation");
 const { Problem, fail } = require("./validate");
 const app = express();
+// Không để lộ framework đang sử dụng qua HTTP header.
 app.disable("x-powered-by");
+// Thêm các HTTP security headers cho mọi response.
 app.use((req, res, next) => {
   res
     .set("X-Content-Type-Options", "nosniff")
@@ -16,6 +19,7 @@ app.use((req, res, next) => {
     );
   next();
 });
+// Middleware chung cho API: chống cache, kiểm tra origin và JSON request.
 app.use("/api", (req, res, next) => {
   res.set("Cache-Control", "no-store");
   if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {
@@ -30,6 +34,7 @@ app.use("/api", (req, res, next) => {
   }
   next();
 });
+// Parse JSON body và xác định người dùng từ cookie session.
 app.use(
   "/api",
   express.json({ limit: "40kb" }),
@@ -39,12 +44,15 @@ app.use(
   },
   identify,
 );
+// Đăng ký các nhóm route của hệ thống.
 authRoutes(app);
 catalogRoutes(app);
 circulationRoutes(app);
+// Response mặc định cho API không tồn tại.
 app.use("/api", (req, res) =>
   res.status(404).json({ message: "Không tìm thấy API." }),
 );
+// Chuyển các lỗi validate/database thành response JSON thống nhất.
 app.use((err, req, res, next) => {
   if (err instanceof Problem)
     return res.status(err.status).json({ message: err.message });
@@ -84,6 +92,7 @@ app.use((err, req, res, next) => {
     .status(500)
     .json({ message: "Máy chủ chưa thể hoàn tất thao tác. Vui lòng thử lại." });
 });
+// Kiểm tra database trước rồi mới mở cổng HTTP.
 function listen(application) {
   pool
     .query("SELECT 1 FROM users LIMIT 1")

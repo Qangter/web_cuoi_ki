@@ -1,3 +1,4 @@
+// Các API quản lý thể loại, đầu sách và số lượng sách trong kho.
 const { rows, transaction, listRows } = require("./db");
 const { role } = require("./auth");
 const {
@@ -13,6 +14,7 @@ const {
 const staff = role("librarian");
 const bookSelect =
   "SELECT b.*, c.name category FROM books b JOIN categories c ON c.id=b.categoryId";
+// Chuẩn hóa dữ liệu sách trước khi trả về frontend.
 function fields(b) {
   return [
     code(b.code, "mã sách"),
@@ -25,6 +27,7 @@ function fields(b) {
     str(b.description, "mô tả", 1800, false),
   ];
 }
+// Cập nhật tồn kho và ghi nhận lần nhập sách của thủ thư.
 async function stock(con, bookId, quantity, received, staffId) {
   await rows(
     "INSERT INTO stock_entries(bookId,quantity,received,staffId) VALUES(?,?,?,?)",
@@ -37,7 +40,9 @@ async function stock(con, bookId, quantity, received, staffId) {
     con,
   );
 }
+// Đăng ký các route danh mục sách và thể loại.
 function catalogRoutes(app) {
+  // Lấy danh sách thể loại.
   app.get("/api/categories", async (req, res) =>
     res.json(
       await rows(
@@ -45,12 +50,14 @@ function catalogRoutes(app) {
       ),
     ),
   );
+  // Thêm thể loại; chỉ thủ thư được thực hiện.
   app.post("/api/categories", staff, async (req, res) => {
     const r = await rows("INSERT INTO categories(name) VALUES(?)", [
       str(req.body.name, "tên thể loại", 100),
     ]);
     res.status(201).json({ id: r.insertId });
   });
+  // Sửa tên thể loại theo id.
   app.patch("/api/categories/:id", staff, async (req, res) => {
     const r = await rows("UPDATE categories SET name=? WHERE id=?", [
       str(req.body.name, "tên thể loại", 100),
@@ -59,6 +66,7 @@ function catalogRoutes(app) {
     if (!r.affectedRows) fail(404, "Không tìm thấy thể loại.");
     res.json({ ok: true });
   });
+  // Xóa thể loại nếu không còn sách tham chiếu.
   app.delete("/api/categories/:id", staff, async (req, res) => {
     const r = await rows("DELETE FROM categories WHERE id=?", [
       integer(req.params.id, "Mã thể loại"),
@@ -66,6 +74,7 @@ function catalogRoutes(app) {
     if (!r.affectedRows) fail(404, "Không tìm thấy thể loại.");
     res.json({ ok: true });
   });
+  // Tìm kiếm và phân trang danh sách sách.
   app.get("/api/books", async (req, res) => {
     const conditions = [],
       values = [];
@@ -92,6 +101,7 @@ function catalogRoutes(app) {
       ),
     );
   });
+  // Lấy thông tin chi tiết một đầu sách.
   app.get("/api/books/:id", async (req, res) => {
     const [b] = await rows(bookSelect + " WHERE b.id=?", [
       integer(req.params.id, "Mã đầu sách"),
@@ -104,6 +114,7 @@ function catalogRoutes(app) {
       );
     res.json(b);
   });
+  // Tạo đầu sách mới.
   app.post("/api/books", staff, async (req, res) => {
     const f = fields(req.body),
       qty = integer(req.body.quantity, "Số bản ban đầu", 0, 100000);
@@ -118,6 +129,7 @@ function catalogRoutes(app) {
     });
     res.status(201).json({ id });
   });
+  // Cập nhật toàn bộ thông tin một đầu sách.
   app.put("/api/books/:id", staff, async (req, res) => {
     const r = await rows(
       "UPDATE books SET code=?,title=?,author=?,publisher=?,pubYear=?,categoryId=?,cover=?,description=? WHERE id=?",
@@ -126,6 +138,7 @@ function catalogRoutes(app) {
     if (!r.affectedRows) fail(404, "Không tìm thấy đầu sách.");
     res.json({ ok: true });
   });
+  // Nhập thêm số lượng cho một đầu sách.
   app.post("/api/books/:id/stock", staff, async (req, res) => {
     const id = integer(req.params.id, "Mã đầu sách"),
       qty = integer(req.body.quantity, "Số lượng", 1, 100000),

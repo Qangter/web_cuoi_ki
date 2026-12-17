@@ -1,6 +1,7 @@
 // Cách đọc: bắt đầu từ start() ở cuối tệp → refresh() chọn màn hình → hàm của màn hình đó.
 // Ví dụ khi mượn sách: detail() hiện nút → action() xử lý nút → mine() hiện yêu cầu đã gửi.
 // Các hàm nhập từ ui.js giúp tìm phần tử HTML, gọi máy chủ và tạo giao diện.
+// Frontend chính của bạn đọc: điều hướng, danh mục, chi tiết, tài khoản và yêu cầu mượn.
 import {
   $,
   esc,
@@ -36,13 +37,16 @@ let version = 0,
   afterLogin = "",
   catalogFilters = { q: "", category: "", availability: "" };
 // Ví dụ URL có #book/12 thì bỏ dấu # để lấy "book/12". Không có hash thì mở danh mục.
+// Đọc route hiện tại từ phần hash của URL.
 const route = () => location.hash.slice(1) || "catalog";
 // Nếu đổi hash, trình duyệt sẽ báo sự kiện hashchange ở cuối tệp. Nếu hash vẫn như cũ thì tự gọi refresh().
+// Chuyển sang màn hình/route mới bằng cách thay đổi hash.
 const navigate = (r) => {
   if (route() === r) refresh();
   else location.hash = r;
 };
 // Dựng thanh menu và khu vực tài khoản. u là người dùng hiện tại; khi chưa đăng nhập thì u là null.
+// Dựng phần header theo trạng thái đăng nhập hiện tại.
 function header() {
   const u = state.user,
     r = route().split("/")[0];
@@ -81,6 +85,7 @@ function header() {
       " Đăng nhập</button>";
 }
 // Dùng chung một hộp thoại: register là true thì tạo tài khoản, false thì đăng nhập.
+// Dựng màn hình đăng nhập hoặc đăng ký.
 function login(register = false) {
   const fields = register
     ? field(
@@ -156,6 +161,7 @@ function login(register = false) {
   });
 }
 // Khách vẫn mở được đường dẫn trang cá nhân, nhưng chỉ thấy lời mời đăng nhập thay cho dữ liệu.
+// Kiểm tra quyền truy cập các màn hình cần đăng nhập.
 function gated(profilePage = false) {
   main.innerHTML =
     '<section class="panel short"><h1 class="page-title">' +
@@ -173,6 +179,7 @@ const card = (b, index) => `
   </a>`;
 
 // Banner chỉ hiển thị một cuốn trong danh sách đã tải. Bấm mũi tên đổi vị trí rồi vẽ lại, không gọi API.
+// Hiển thị khu vực sách nổi bật trên trang danh mục.
 function drawFeature(books) {
   const host = $("#featured");
   if (!books.length) return;
@@ -200,6 +207,7 @@ function drawFeature(books) {
   };
 }
 // Trang tra cứu: tải cùng lúc sách cho banner, danh sách thể loại và tối đa 12 sách cho kệ hiện tại.
+// Tải danh sách sách, thể loại và bộ lọc tìm kiếm.
 async function catalog(v) {
   const [featured, cats, initial] = await Promise.all([
     api("/books", { query: { page: 1, limit: 5 } }),
@@ -276,6 +284,7 @@ async function catalog(v) {
   show(initial);
 }
 // Ví dụ #book/12: lấy sách có id 12. Bạn đọc thấy nút mượn; thủ thư thấy nút sửa và nhập thêm bản.
+// Tải và hiển thị chi tiết một cuốn sách.
 async function detail(v, id) {
   const b = await api("/books/" + id);
   if (v !== version) return;
@@ -332,6 +341,7 @@ async function detail(v, id) {
       : "");
 }
 // “Sách của tôi” có hai bảng khác nhau: yêu cầu đã gửi để xét duyệt và phiếu ghi nhận việc mượn.
+// Hiển thị yêu cầu mượn và lịch sử mượn của bạn đọc.
 async function mine(v) {
   if (!state.user) return gated();
   if (state.user.role === "librarian") {
@@ -371,6 +381,7 @@ async function mine(v) {
     "</section>";
 }
 // Điền hồ sơ bằng dữ liệu người dùng đang có. Khi bấm Lưu mới gửi thay đổi rồi cập nhật tên trên menu.
+// Dựng form xem và cập nhật hồ sơ cá nhân.
 function profile() {
   const u = state.user;
   if (!u) return gated(true);
@@ -397,6 +408,7 @@ function profile() {
 }
 // Chọn màn hình cần vẽ. Ví dụ "book/12" được tách thành page = "book" và id = "12".
 // Mỗi lần vẽ có một số version mới. Nếu đã chuyển trang trong lúc chờ API, v !== version và dữ liệu cũ bị bỏ qua.
+// Tải lại thông tin user và render màn hình theo URL hiện tại.
 export async function refresh() {
   const v = ++version;
   const [page, id] = route().split("/");
@@ -430,6 +442,7 @@ export async function refresh() {
   }
 }
 // act cho biết cần làm gì; id cho biết làm với mục nào. Ví dụ: "borrow", "12" là đăng ký mượn sách số 12.
+// Xử lý các thao tác chung từ nút có data-action.
 async function action(act, id) {
   if (act === "close") return close();
   if (act === "refresh") return refresh();
@@ -483,6 +496,7 @@ async function action(act, id) {
   await staffAction(act, id, refresh);
 }
 // Nghe click ở một chỗ, kể cả với nút vừa được tạo. closest tìm nút có data-act dù người dùng bấm vào icon bên trong.
+// Event delegation: bắt click các nút động trong toàn bộ trang.
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-act]");
   if (!b) return;
@@ -493,6 +507,7 @@ document.addEventListener("click", async (e) => {
   }
 });
 // Khi phần sau dấu # đổi, đóng hộp thoại cũ rồi vẽ màn hình mới mà không tải lại toàn bộ trang web.
+// Render lại khi người dùng chuyển route bằng hash.
 window.addEventListener("hashchange", () => {
   afterLogin = "";
   if ($("#modal").open) close();
@@ -508,6 +523,7 @@ document.addEventListener(
   true,
 );
 // Điểm bắt đầu: hỏi máy chủ ai đang đăng nhập, sau đó hiển thị trang ứng với URL hiện tại.
+// Điểm bắt đầu frontend khi trang được tải.
 async function start() {
   try {
     state.user = await api("/me");

@@ -1,4 +1,7 @@
+// Các hàm tiện ích dùng chung cho truy vấn DOM, gọi API và dựng giao diện.
+// Lấy phần tử đầu tiên khớp với CSS selector.
 export const $ = (s, root = document) => root.querySelector(s);
+// Escape dữ liệu trước khi chèn vào HTML để tránh XSS.
 export const esc = (v) =>
   String(v ?? "").replace(
     /[&<>"']/g,
@@ -23,10 +26,12 @@ const symbols = {
   logout: "M9 4H4v16h5 M10 12h11 M17 8l4 4-4 4",
   clock: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0 M12 6v6l4 3",
 };
+// Trả về HTML/icon tương ứng với tên biểu tượng.
 export const icon = (k) =>
   '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="' +
   symbols[k] +
   '"/></svg>';
+// Lấy ngày hiện tại, có thể cộng/trừ số ngày offset.
 export const today = (offset = 0) =>
   new Date(Date.now() + (offset * 24 + 7) * 3600000).toISOString().slice(0, 10);
 
@@ -35,9 +40,11 @@ export const formatDate = (s) =>
   s ? String(s).slice(0, 10).split("-").reverse().join("/") : "—";
 
 
+// State dùng chung của frontend: user hiện tại và danh sách thể loại.
 export const state = { user: null, cats: [] };
 
 
+// Gửi HTTP request đến backend, tự tạo query/body và chuẩn hóa lỗi response.
 export async function api(path, { method = "GET", body, query } = {}) {
   const params = new URLSearchParams();
   for (const [key, val] of Object.entries(query || {}))
@@ -63,6 +70,7 @@ export async function api(path, { method = "GET", body, query } = {}) {
 }
 
 
+// Tạo HTML cho một input/form field.
 export function field(
   name,
   label,
@@ -89,6 +97,7 @@ export function field(
 }
 
 
+// Tạo các option cho thẻ select.
 export const options = (items, chosen) =>
   items
     .map(
@@ -109,6 +118,7 @@ export const categoryOptions = (chosen) =>
     chosen,
   );
 
+// Dựng bảng HTML từ danh sách tiêu đề và các dòng dữ liệu.
 export const table = (heads, rows, empty = "Chưa có dữ liệu.") =>
   rows.length
     ? '<div class="table-wrap"><table><thead><tr>' +
@@ -122,6 +132,7 @@ export const table = (heads, rows, empty = "Chưa có dữ liệu.") =>
       "</tbody></table></div>"
     : '<p class="empty">' + esc(empty) + "</p>";
 
+// Tạo nút có data-action để app.js xử lý bằng event delegation.
 export const btn = (label, act, id = "", style = "") =>
   '<button class="btn ' +
   style +
@@ -133,6 +144,7 @@ export const btn = (label, act, id = "", style = "") =>
   esc(label) +
   "</button>";
 
+// Mở modal và đưa nội dung HTML vào hộp thoại.
 export function modal(title, body) {
   $("#dialog-content").innerHTML =
     '<div class="modal-head"><h2 id="modal-title">' +
@@ -146,9 +158,11 @@ export function modal(title, body) {
   if (!d.open) d.showModal();
 }
 
+// Đóng modal hiện tại.
 export const close = () => $("#modal").close();
 
 let timer;
+// Hiển thị thông báo ngắn cho người dùng.
 export function notify(s) {
   $("#notice").textContent = s;
   clearTimeout(timer);
@@ -159,6 +173,7 @@ export function notify(s) {
 export const errorBox = '<div class="error wide" role="alert"></div>';
 
 
+// Dựng HTML form từ mô tả field và tên action.
 export function formHtml(fields, action) {
   return (
     '<form class="form-grid">' +
@@ -171,12 +186,15 @@ export function formHtml(fields, action) {
 }
 
 
+// Gắn submit handler cho form và chuyển dữ liệu form thành object.
 export function bindForm(form, fn) {
   form.onsubmit = async (ev) => {
     ev.preventDefault();
     const b = ev.submitter || form.querySelector('[type="submit"]');
-    if (b?.disabled) return;
-    if (b) b.disabled = true;
+    if (b?.disabled) 
+      return;
+    if (b) 
+      b.disabled = true;
     const error = form.querySelector(".error");
     if (error) error.textContent = "";
     try {
@@ -191,6 +209,7 @@ export function bindForm(form, fn) {
 }
 
 
+// Mở modal chứa form rồi kết nối form với callback xử lý.
 export function dialogForm(title, fields, action, fn) {
   modal(title, formHtml(fields, action));
   bindForm($("#modal form"), fn);

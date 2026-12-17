@@ -1,3 +1,4 @@
+// Màn hình quản trị dành cho thủ thư: sách, thể loại, yêu cầu, lượt mượn và thống kê.
 import {
   $,
   esc,
@@ -35,6 +36,7 @@ const filters = {
   readers: {},
   stats: { month: today().slice(0, 7) },
 };
+// Tạo select dùng trong các form quản trị.
 const select = (name, label, items, val) =>
   "<label>" +
   esc(label) +
@@ -43,6 +45,7 @@ const select = (name, label, items, val) =>
   '">' +
   options(items, val) +
   "</select></label>";
+// Dựng khung form lọc dữ liệu cho màn hình quản trị.
 function filterForm(content) {
   return (
     '<form class="filters" id="staff-filter">' +
@@ -54,10 +57,13 @@ function filterForm(content) {
     "</form>"
   );
 }
+// Dựng tiêu đề một khu vực và nút thao tác tùy chọn.
 const section = (title, action = "") =>
   '<div class="section-head"><h2>' + esc(title) + "</h2>" + action + "</div>";
+// Tạo liên kết đến chi tiết sách từ một dòng dữ liệu.
 const rowLink = (b) =>
   '<a href="#book/' + b.id + '"><b>' + esc(b.title) + "</b></a>";
+// Chọn các trường lọc tương ứng với loại dữ liệu đang quản lý.
 function filterFields(name) {
   const f = filters[name];
   switch (name) {
@@ -119,6 +125,7 @@ function filterFields(name) {
   }
 }
 const pageByTab = {};
+// Gọi API, dựng kết quả bảng và phân trang cho màn hình quản trị.
 async function result(name, f, page = 1) {
   const query = { ...f, page, limit: 20 };
   if (name === "requests") {
@@ -227,6 +234,7 @@ async function result(name, f, page = 1) {
     )
   );
 }
+// Tải toàn bộ giao diện thủ thư theo tab hiện tại.
 export async function staffView(page, tab, isCurrent) {
   const name =
     page === "stats"
@@ -291,6 +299,7 @@ export async function staffView(page, tab, isCurrent) {
   if (form)
     bindForm(form, (b) => update(b, 1));
 }
+// Mở form thêm hoặc sửa thông tin sách.
 async function bookForm(id, done) {
   const [book, cats] = await Promise.all([
     id
@@ -373,6 +382,7 @@ async function bookForm(id, done) {
     },
   );
 }
+// Thực hiện thao tác quản trị được chọn và tải lại dữ liệu sau đó.
 export async function staffAction(act, id, refresh) {
   if (state.user?.role !== "librarian") return;
   const done = (msg) => {

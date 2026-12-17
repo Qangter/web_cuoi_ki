@@ -1,3 +1,4 @@
+// Lớp truy cập MySQL dùng Promise để các route có thể sử dụng async/await.
 const mysql = require("mysql2/promise");
 const { integer } = require("./validate");
 const settings = {
@@ -9,10 +10,13 @@ const settings = {
   charset: "utf8mb4",
   dateStrings: true,
 };
+// Connection pool giúp tái sử dụng tối đa 10 kết nối database.
 const pool = mysql.createPool({ ...settings, connectionLimit: 10 });
+// Chạy một câu SQL với các tham số tách biệt để tránh nối chuỗi SQL trực tiếp.
 async function rows(sql, values = [], conn = pool) {
   return (await conn.execute(sql, values))[0];
 }
+// Thực hiện nhiều thao tác trong một transaction; lỗi sẽ rollback toàn bộ.
 async function transaction(fn) {
   const con = await pool.getConnection();
   try {
@@ -27,6 +31,7 @@ async function transaction(fn) {
     con.release();
   }
 }
+// Lấy danh sách có sắp xếp và phân trang theo query từ URL.
 async function listRows(sql, args, order, query) {
   if (query.page === undefined && query.limit === undefined)
     return rows(sql + " ORDER BY " + order, args);
